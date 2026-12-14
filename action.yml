@@ -1,9 +1,9 @@
 name: "Update hash-pinned requirements"
 description: >
   Regenerates hash-pinned requirements files and keeps a single pull request with
-  the result up to date. Every run force-pushes the newest result to one fixed
-  branch and updates the open pull request for it, instead of opening a new pull
-  request for every change. The calling job must check out the repository
+  the result up to date, using Quantum-Electronic-Devices/create-pull-request:
+  every run force-pushes the newest result to one fixed branch and updates the
+  open pull request for it, instead of opening a new pull request for every change. The calling job must check out the repository
   (preferably with `persist-credentials: false`) and pass a token that may push
   branches and create pull requests.
 
@@ -122,17 +122,14 @@ runs:
 
     - name: Create or update pull request
       id: pull-request
-      shell: bash
-      env:
-        GH_TOKEN: ${{ inputs.github-token }}
-        GH_REPO: ${{ github.repository }}
-        SERVER_URL: ${{ github.server_url }}
-        FILES: ${{ inputs.files }}
-        BRANCH: ${{ inputs.branch }}
-        BASE_BRANCH: ${{ inputs.base-branch }}
-        TITLE: ${{ inputs.title }}
-        BODY: ${{ inputs.body }}
-        LABELS: ${{ inputs.labels }}
-        COMMIT_USER_NAME: ${{ inputs.commit-user-name }}
-        COMMIT_USER_ID: ${{ inputs.commit-user-id }}
-      run: '"${GITHUB_ACTION_PATH}/update-pull-request.sh"'
+      uses: Quantum-Electronic-Devices/create-pull-request@e227b9e3794d1ff95ae33df2b15648f96440b30b # v2.0.0
+      with:
+        github-token: ${{ inputs.github-token }}
+        files: ${{ inputs.files }}
+        branch: ${{ inputs.branch }}
+        base-branch: ${{ inputs.base-branch }}
+        title: ${{ inputs.title }}
+        body: ${{ inputs.body }}
+        labels: ${{ inputs.labels }}
+        commit-user-name: ${{ inputs.commit-user-name }}
+        commit-user-id: ${{ inputs.commit-user-id }}
