@@ -1,0 +1,138 @@
+name: "Update hash-pinned requirements"
+description: >
+  Regenerates hash-pinned requirements files and keeps a single pull request with
+  the result up to date. Every run force-pushes the newest result to one fixed
+  branch and updates the open pull request for it, instead of opening a new pull
+  request for every change. The calling job must check out the repository
+  (preferably with `persist-credentials: false`) and pass a token that may push
+  branches and create pull requests.
+
+inputs:
+  github-token:
+    required: true
+    description: >
+      A token that allows pushing a branch and creating, editing and closing pull
+      requests in this repository. Pull requests opened with the workflow's own
+      GITHUB_TOKEN do not trigger other workflows (such as CI), so use a personal
+      access token or a GitHub App token.
+
+  python-version:
+    required: false
+    default: "3.14"
+    description: "Python version to set up for the install and regenerate commands."
+
+  install-command:
+    required: false
+    default: "python3 -m pip install --upgrade pip && python3 -m pip install --group lock"
+    description: "Shell command that installs the tool the regenerate command needs (e.g. uv)."
+
+  command:
+    required: false
+    default: "scripts/update-requirements.sh --upgrade"
+    description: "Shell command that regenerates the requirements files in place."
+
+  files:
+    required: false
+    default: "requirements.txt"
+    description: >
+      The files the command regenerates, one per line, relative to the repository
+      root. Only these files are committed.
+
+  branch:
+    required: false
+    default: "bot/update-requirements"
+    description: >
+      The one branch the pull request is made from. It is overwritten (force-pushed)
+      on every change, so never push your own commits to it. It must not be the
+      prefix of other branch names (a branch `a/b` cannot exist next to `a/b/c`).
+
+  base-branch:
+    required: false
+    default: ${{ github.ref_name }}
+    description: "Branch the pull request targets."
+
+  title:
+    required: false
+    default: "[pip] Update the hash-pinned requirements"
+    description: "Title of the pull request (also the commit message)."
+
+  body:
+    required: false
+    default: |
+      Regenerates the hash-pinned requirements with the newest versions the ranges in `pyproject.toml` allow.
+
+      This pull request is kept up to date automatically: when newer versions are released, the branch is
+      overwritten with the new result instead of opening another pull request.
+    description: "Body of the pull request. A summary of the version changes is appended."
+
+  labels:
+    required: false
+    default: ""
+    description: >
+      Comma-separated labels to add when the pull request is created. A label that
+      cannot be added (for example because it does not exist) only produces a warning.
+
+  commit-user-name:
+    required: false
+    default: "github-actions[bot]"
+    description: >
+      Login of the account the commit is attributed to. It should be the account
+      `github-token` belongs to: when the token's own login cannot be determined
+      (GitHub App tokens), it is used to recognise the pull requests of this action.
+
+  commit-user-id:
+    required: false
+    default: "41898282"
+    description: >
+      Numeric user ID of that account (look it up with: gh api users/<login> --jq .id).
+      It is used to build the commit email <id>+<login>@users.noreply.github.com.
+
+outputs:
+  result:
+    description: >
+      What the run did: `created` (opened a pull request), `updated` (overwrote the
+      branch of the open pull request), `unchanged` (the open pull request already
+      has this result), `declined` (this result was in a pull request that somebody
+      closed without merging), `closed` (the base branch is up to date, so the open
+      pull request was closed) or `up-to-date` (nothing to do).
+    value: ${{ steps.pull-request.outputs.result }}
+  pull-request-url:
+    description: "URL of the pull request that was created, updated or closed (empty otherwise)."
+    value: ${{ steps.pull-request.outputs.pull-request-url }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install tools
+      shell: bash
+      env:
+        INSTALL_COMMAND: ${{ inputs.install-command }}
+      run: bash -euo pipefail -c "${INSTALL_COMMAND}"
+
+    - name: Regenerate requirements
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+      run: bash -euo pipefail -c "${COMMAND}"
+
+    - name: Create or update pull request
+      id: pull-request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        SERVER_URL: ${{ github.server_url }}
+        FILES: ${{ inputs.files }}
+        BRANCH: ${{ inputs.branch }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        LABELS: ${{ inputs.labels }}
+        COMMIT_USER_NAME: ${{ inputs.commit-user-name }}
+        COMMIT_USER_ID: ${{ inputs.commit-user-id }}
+      run: '"${GITHUB_ACTION_PATH}/update-pull-request.sh"'
