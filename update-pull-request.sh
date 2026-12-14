@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Commits the regenerated files to one fixed branch and keeps one pull request for it up to date.
-# Run by action.yml; every input arrives as an environment variable (see the step's `env`).
+# Commits the changed files to one fixed branch and keeps one pull request for it up to date.
+# Run by action.yml and pull-request/action.yml; every input arrives as an environment variable (see the step's `env`).
 set -euo pipefail
 
 : "${GH_TOKEN:?}" "${GH_REPO:?}" "${SERVER_URL:?}" "${FILES:?}" "${BRANCH:?}" "${BASE_BRANCH:?}" "${TITLE:?}"
@@ -90,17 +90,17 @@ old_sha="$(git ls-remote --heads origin "refs/heads/${BRANCH}" | cut -f1)"
 
 git add -- "${files[@]}"
 if git diff --cached --quiet -- "${files[@]}"; then
-  echo "The requirements on ${BASE_BRANCH} are up to date." >> "${GITHUB_STEP_SUMMARY}"
+  echo "Nothing to update: ${files[*]} on ${BASE_BRANCH} already has these changes." >> "${GITHUB_STEP_SUMMARY}"
   if [[ -n "${open_number}" ]]; then
     # E.g. the same versions were merged another way: the open pull request is obsolete.
     gh pr close "${open_number}" --delete-branch \
-      --comment "Closing: the requirements on \`${BASE_BRANCH}\` are already up to date."
+      --comment "Closing: ${files[*]} on \`${BASE_BRANCH}\` already has these changes."
     pr_url="${open_url}"
     result="closed"
-    echo "Closed ${open_url}, ${BASE_BRANCH} is up to date"
+    echo "Closed ${open_url}, ${BASE_BRANCH} already has these changes"
   else
     result="up-to-date"
-    echo "The requirements on ${BASE_BRANCH} are up to date"
+    echo "Nothing to update: ${files[*]} on ${BASE_BRANCH} already has these changes"
   fi
   exit 0
 fi

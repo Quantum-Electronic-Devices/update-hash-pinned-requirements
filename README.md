@@ -97,3 +97,28 @@ requests.
 | ------------------ | ------------------------------------------------------------------------ |
 | `result`           | `created`, `updated`, `unchanged`, `declined`, `closed` or `up-to-date`. |
 | `pull-request-url` | URL of the pull request that was created, updated or closed.             |
+
+## Keeping one pull request for other changes
+
+The pull request handling is also available on its own, as the `pull-request` action in this repository. Use it
+for any scheduled job that changes files and should keep **one** pull request up to date instead of opening a new
+one each time, for example a job that bumps a version in a `Dockerfile`. It behaves as described above: the branch
+is overwritten on every change, the title and body are updated, and an open pull request is closed when the files
+have no changes any more. Run it whenever the job runs, not only when there is a change, so that it can close a
+pull request that is no longer needed.
+
+```yaml
+- name: Bump the version
+  run: sed -i -E "s/(PYTHON_VERSION=)[0-9.]+/\1${NEW_VERSION}/" Dockerfile
+
+- uses: Quantum-Electronic-Devices/update-hash-pinned-requirements/pull-request@v1
+  with:
+    github-token: ${{ secrets.BOT_PAT }}
+    files: Dockerfile
+    branch: bot/update-python
+    title: "[Docker] Bump Python to ${{ env.NEW_VERSION }}"
+    body: Updates `PYTHON_VERSION` in the Dockerfile.
+```
+
+It takes the same inputs as the main action except `python-version`, `install-command` and `command`, and has the
+same outputs. `files`, `branch` and `title` are required.
