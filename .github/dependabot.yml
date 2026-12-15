@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Updates the actions this composite action uses in action.yml (e.g. create-pull-request and setup-python). They are
+  # pinned by commit; Dependabot moves the commit and its version comment to the newest release.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    commit-message:
+      # Prefix all commit messages with "[gha] "
+      prefix: "[gha] "
